@@ -1,0 +1,256 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>RAG Query Studio</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;700;800&family=Noto+Sans+Devanagari:wght@500;700&display=swap" rel="stylesheet" />
+    <style>
+        :root {
+            --fs-scale: 1.3;
+            --bg: #f4eddb;
+            --ink: #1f231f;
+            --muted: #5a6559;
+            --edge: rgba(31, 35, 31, 0.15);
+            --card: rgba(255, 252, 244, 0.82);
+            --accent: #c85a1f;
+            --ok: #2e6e48;
+            --bad: #8f2f2f;
+        }
+        html { font-size: calc(100% * var(--fs-scale)); }
+        * { box-sizing: border-box; }
+        body {
+            margin: 0;
+            min-height: 100vh;
+            font-family: "Manrope", sans-serif;
+            color: var(--ink);
+            background:
+                radial-gradient(1000px 620px at 8% -15%, #edd29d 0%, transparent 70%),
+                radial-gradient(850px 540px at 100% 6%, #cde0c1 0%, transparent 62%),
+                linear-gradient(135deg, #eee2c8, var(--bg));
+            padding: 24px;
+        }
+        .shell {
+            width: min(1460px, 100%);
+            margin: 0 auto;
+            border: 1px solid var(--edge);
+            border-radius: 24px;
+            background: rgba(255, 249, 234, 0.88);
+            box-shadow: 0 24px 44px rgba(58, 46, 24, 0.15);
+            overflow: hidden;
+        }
+        .head {
+            padding: 24px;
+            border-bottom: 1px solid var(--edge);
+            display: flex;
+            justify-content: space-between;
+            gap: 12px;
+            flex-wrap: wrap;
+            background:
+                linear-gradient(90deg, rgba(255, 203, 122, 0.28), rgba(167, 202, 160, 0.2)),
+                repeating-linear-gradient(-35deg, rgba(0, 0, 0, 0.03) 0 2px, transparent 2px 10px);
+        }
+        h1 { margin: 0; font-size: clamp(2.34rem, 5.2vw, 4.42rem); letter-spacing: -0.03em; }
+        .body {
+            display: grid;
+            grid-template-columns: 1.3fr 1fr;
+            gap: 16px;
+            padding: 18px;
+        }
+        .card {
+            border: 1px solid var(--edge);
+            border-radius: 16px;
+            background: var(--card);
+            padding: 16px;
+        }
+        label { display: block; font-size: 1.09rem; font-weight: 700; color: var(--muted); margin-bottom: 6px; }
+        textarea, input {
+            width: 100%;
+            border: 1px solid var(--edge);
+            border-radius: 12px;
+            background: rgba(255, 255, 255, 0.75);
+            color: var(--ink);
+            padding: 12px;
+            font-family: inherit;
+            font-size: 1.12rem;
+        }
+        textarea { min-height: 180px; resize: vertical; line-height: 1.52; font-family: "Noto Sans Devanagari", sans-serif; }
+        .controls {
+            margin-top: 12px;
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+        }
+        .actions { margin-top: 14px; display: flex; gap: 8px; flex-wrap: wrap; }
+        button {
+            border: none;
+            border-radius: 11px;
+            padding: 11px 14px;
+            font-weight: 800;
+            cursor: pointer;
+            font-size: 1.08rem;
+        }
+        .primary { color: #fff; background: linear-gradient(125deg, var(--accent), #d5733c); }
+        .secondary { color: #1e3022; background: linear-gradient(125deg, #bad8b6, #a8d0ad); }
+        .ghost { color: #243527; border: 1px solid var(--edge); background: rgba(255,255,255,0.62); }
+        .status {
+            margin-top: 10px;
+            border: 1px solid rgba(42, 111, 73, 0.25);
+            background: rgba(206, 238, 212, 0.56);
+            color: var(--ok);
+            border-radius: 10px;
+            padding: 8px 10px;
+            font-size: 1.1rem;
+        }
+        .answer {
+            white-space: pre-wrap;
+            line-height: 1.6;
+            max-height: 520px;
+            overflow: auto;
+            font-family: "Noto Sans Devanagari", sans-serif;
+            font-size: 1.12rem;
+        }
+        @media (max-width: 960px) {
+            .body { grid-template-columns: 1fr; }
+            .controls { grid-template-columns: 1fr; }
+        }
+    </style>
+</head>
+<body>
+    <main class="shell">
+        <section class="head">
+            <h1>RAG Query Studio</h1>
+        </section>
+
+        <section class="body">
+            <article class="card">
+                <label for="apiBase">API Base URL</label>
+                <input id="apiBase" value="http://127.0.0.1:8000" />
+
+                <label for="question" style="margin-top: 10px;">Question</label>
+                <textarea id="question" placeholder="उदाहरणम्: गणाधीशस्तुत्यर्थे श्लोके मुख्यविशेषणानि कानि?"></textarea>
+
+                <div class="controls">
+                    <div>
+                        <label for="topK">Top-K</label>
+                        <input id="topK" type="number" min="1" max="20" value="6" />
+                    </div>
+                    <div>
+                        <label for="alpha">Vector Weight</label>
+                        <input id="alpha" type="number" min="0" max="1" step="0.05" value="0.65" />
+                    </div>
+                </div>
+
+                <div class="actions">
+                    <button id="ask" class="primary">Ask Assistant</button>
+                    <button id="rebuild" class="secondary">Rebuild Index</button>
+                    <button id="gotoInsights" class="ghost">Open Insights</button>
+                </div>
+
+                <div id="status" class="status">Ready.</div>
+            </article>
+
+            <article class="card">
+                <h2 style="margin: 0 0 12px; font-size: 1.8rem;">Latest Answer</h2>
+                <div id="answer" class="answer">No answer yet.</div>
+            </article>
+        </section>
+    </main>
+
+    <script>
+        const apiBase = document.getElementById("apiBase");
+        const question = document.getElementById("question");
+        const topK = document.getElementById("topK");
+        const alpha = document.getElementById("alpha");
+        const status = document.getElementById("status");
+        const answer = document.getElementById("answer");
+        const gotoInsightsBtn = document.getElementById("gotoInsights");
+
+        const savedApi = localStorage.getItem("sansrag.api");
+        if (savedApi) apiBase.value = savedApi;
+
+        document.getElementById("ask").addEventListener("click", askAssistant);
+        document.getElementById("rebuild").addEventListener("click", rebuildIndex);
+        gotoInsightsBtn.addEventListener("click", () => {
+            const lastQueryId = localStorage.getItem("sansrag.lastQueryId");
+            location.href = lastQueryId ? `rag_insights.html?qid=${encodeURIComponent(lastQueryId)}` : "rag_insights.html";
+        });
+
+        function setStatus(text, isError = false) {
+            status.textContent = text;
+            status.style.color = isError ? "var(--bad)" : "var(--ok)";
+            status.style.background = isError ? "rgba(239,210,210,0.6)" : "rgba(206,238,212,0.56)";
+            status.style.borderColor = isError ? "rgba(143,47,47,0.24)" : "rgba(42,111,73,0.25)";
+        }
+
+        async function askAssistant() {
+            const q = question.value.trim();
+            if (!q) {
+                setStatus("Enter a question first.", true);
+                return;
+            }
+            const base = apiBase.value.trim().replace(/\/$/, "");
+            localStorage.setItem("sansrag.api", base);
+            setStatus("Querying backend...");
+            try {
+                const res = await fetch(`${base}/query`, {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({
+                        question: q,
+                        top_k: Number(topK.value) || 6,
+                        alpha: Number(alpha.value) || 0.65,
+                    }),
+                });
+                if (!res.ok) throw new Error(await res.text());
+                const payload = await res.json();
+                const queryId = `q-${Date.now()}`;
+                const enrichedPayload = {
+                    ...payload,
+                    question: q,
+                    query_id: queryId,
+                    created_at: new Date().toISOString(),
+                };
+
+                answer.textContent = enrichedPayload.answer || "No answer";
+                localStorage.setItem("sansrag.lastPayload", JSON.stringify(enrichedPayload));
+                localStorage.setItem("sansrag.lastQuestion", q);
+                localStorage.setItem("sansrag.lastQueryId", queryId);
+                localStorage.setItem(`sansrag.payload.${queryId}`, JSON.stringify(enrichedPayload));
+                gotoInsightsBtn.textContent = "Open Insights for This Query";
+                gotoInsightsBtn.onclick = () => {
+                    location.href = `rag_insights.html?qid=${encodeURIComponent(queryId)}`;
+                };
+                setStatus("Answer received. Redirecting to Insights for the same query...");
+                setTimeout(() => {
+                    location.href = `rag_insights.html?qid=${encodeURIComponent(queryId)}`;
+                }, 550);
+            } catch (e) {
+                console.error(e);
+                setStatus("Query failed. Check API URL/server.", true);
+            }
+        }
+
+        async function rebuildIndex() {
+            const base = apiBase.value.trim().replace(/\/$/, "");
+            localStorage.setItem("sansrag.api", base);
+            setStatus("Rebuilding index...");
+            try {
+                const res = await fetch(`${base}/rebuild`, {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ force: true }),
+                });
+                if (!res.ok) throw new Error(await res.text());
+                const out = await res.json();
+                setStatus(`Rebuild complete. Chunks: ${out.chunks}`);
+            } catch (e) {
+                console.error(e);
+                setStatus("Rebuild failed.", true);
+            }
+        }
+    </script>
+</body>
+</html>

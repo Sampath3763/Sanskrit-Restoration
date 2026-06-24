@@ -1,0 +1,347 @@
+openapi: 3.1.0
+info:
+  title: Api
+  version: 0.1.0
+  description: Sanskrit Manuscript Restoration API
+servers:
+  - url: /api
+    description: Base API path
+tags:
+  - name: health
+    description: Health operations
+  - name: manuscript
+    description: Sanskrit manuscript processing operations
+paths:
+  /healthz:
+    get:
+      operationId: healthCheck
+      tags: [health]
+      summary: Health check
+      description: Returns server health status
+      responses:
+        "200":
+          description: Healthy
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HealthStatus"
+
+  /manuscript/process:
+    post:
+      operationId: processManuscript
+      tags: [manuscript]
+      summary: Process a manuscript image
+      description: Upload and process a Sanskrit manuscript image for extraction, restoration, translation, and insights
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ProcessManuscriptBody"
+      responses:
+        "200":
+          description: Processed manuscript result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ManuscriptResult"
+        "400":
+          description: Bad request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "500":
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+
+  /manuscript/tts:
+    post:
+      operationId: generateAudio
+      tags: [manuscript]
+      summary: Generate audio for text
+      description: Generate text-to-speech audio for Sanskrit or English text
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/GenerateAudioBody"
+      responses:
+        "200":
+          description: Audio generation result with base64 encoded audio
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AudioResult"
+        "500":
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+
+  /manuscript/video:
+    post:
+      operationId: generateManuscriptVideo
+      tags: [manuscript]
+      summary: Generate a manuscript video
+      description: Generate a narrated video based on the English translation
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/GenerateVideoBody"
+      responses:
+        "200":
+          description: Video generation result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/VideoResult"
+        "400":
+          description: Bad request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "500":
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+
+  /manuscript/history:
+    get:
+      operationId: listManuscripts
+      tags: [manuscript]
+      summary: List processed manuscripts
+      description: Get list of previously processed manuscripts
+      responses:
+        "200":
+          description: List of manuscripts
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ManuscriptSummary"
+
+components:
+  schemas:
+    HealthStatus:
+      type: object
+      properties:
+        status:
+          type: string
+      required:
+        - status
+
+    ProcessManuscriptBody:
+      type: object
+      properties:
+        imageBase64:
+          type: string
+          description: Base64-encoded image data (without data URL prefix)
+        mimeType:
+          type: string
+          description: MIME type of the image (image/jpeg, image/png)
+          enum: [image/jpeg, image/png, image/webp]
+      required:
+        - imageBase64
+        - mimeType
+
+    ManuscriptResult:
+      type: object
+      properties:
+        id:
+          type: string
+        ocrExtractedText:
+          type: string
+          description: Raw OCR-extracted Sanskrit text from Gemini (preprocessing output)
+        extractedText:
+          type: string
+          description: Original extracted Sanskrit text with [DAMAGED] markers
+        restoredText:
+          type: string
+          description: Reconstructed Sanskrit text with damage filled in
+        damagedRegions:
+          type: array
+          items:
+            type: string
+          description: List of reconstructed/restored portions
+        translation:
+          type: string
+          description: English translation of the restored text
+        insights:
+          $ref: "#/components/schemas/ManuscriptInsights"
+        preprocessedImageBase64:
+          type: string
+          description: Base64-encoded preprocessed image from Sanskrit OCR (without data URL prefix)
+          nullable: true
+        preprocessedMimeType:
+          type: string
+          description: MIME type for the preprocessed image (image/png)
+          nullable: true
+        preprocessingStages:
+          type: array
+          description: Preprocessing stage images from Sanskrit OCR
+          items:
+            type: object
+            properties:
+              stage:
+                type: string
+                description: Preprocessing stage label (e.g., contrast, otsu)
+              imageBase64:
+                type: string
+                description: Base64-encoded stage image (without data URL prefix)
+              mimeType:
+                type: string
+                description: MIME type for the stage image (image/png)
+            required:
+              - stage
+              - imageBase64
+              - mimeType
+        processedAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - ocrExtractedText
+        - extractedText
+        - restoredText
+        - damagedRegions
+        - translation
+        - insights
+        - processedAt
+
+    ManuscriptInsights:
+      type: object
+      properties:
+        scriptType:
+          type: string
+          description: Script type (e.g., Devanagari, Grantha)
+        estimatedPeriod:
+          type: string
+          description: Estimated historical period
+        periodReasoning:
+          type: string
+          description: Reasoning for the period estimation
+        contentSummary:
+          type: string
+          description: Summary of the content
+        culturalSignificance:
+          type: string
+          description: Cultural or practical significance
+      required:
+        - scriptType
+        - estimatedPeriod
+        - periodReasoning
+        - contentSummary
+        - culturalSignificance
+
+    GenerateAudioBody:
+      type: object
+      properties:
+        text:
+          type: string
+          description: Text to convert to speech
+        language:
+          type: string
+          enum: [english, sanskrit]
+          description: Language of the text
+      required:
+        - text
+        - language
+
+    GenerateVideoBody:
+      type: object
+      properties:
+        text:
+          type: string
+          description: English translation used as the video narration input
+        language:
+          type: string
+          enum: [en, hi, te]
+          description: Language code for the video narration
+      required:
+        - text
+        - language
+
+    AudioResult:
+      type: object
+      properties:
+        audioBase64:
+          type: string
+          description: Base64-encoded MP3 audio
+        mimeType:
+          type: string
+          description: MIME type for the generated audio
+        audioUrl:
+          type: string
+          description: URL for streaming the generated audio
+        durationEstimate:
+          type: number
+          description: Estimated duration in seconds
+      required:
+        - audioBase64
+
+    VideoResult:
+      type: object
+      properties:
+        videoBase64:
+          type: string
+          description: Base64-encoded MP4 video
+        mimeType:
+          type: string
+          description: MIME type for the video (video/mp4)
+        fileName:
+          type: string
+          description: Generated video file name
+        videoUrl:
+          type: string
+          description: URL for streaming the generated video
+        fileSizeMb:
+          type: number
+          description: Video file size in megabytes
+      required:
+        - videoBase64
+        - mimeType
+        - fileName
+
+    ManuscriptSummary:
+      type: object
+      properties:
+        id:
+          type: string
+        scriptType:
+          type: string
+        estimatedPeriod:
+          type: string
+        contentSummary:
+          type: string
+        processedAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - scriptType
+        - estimatedPeriod
+        - contentSummary
+        - processedAt
+
+    ApiError:
+      type: object
+      properties:
+        error:
+          type: string
+        message:
+          type: string
+      required:
+        - error
+        - message
